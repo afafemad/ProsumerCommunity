@@ -19,8 +19,8 @@ def _run_all_steps():
     for t in range(T):
         bal = [p.self_balance(t) for p in members]
         retail, fit = prices["retail"][t], prices["feed_in"][t]
-        btx, rs, rb = run_bilateral_market(bal, members, retail, fit, t)
-        ltx, rs2, rb2 = run_local_market(rs, rb, t)
+        btx, rs, rb = run_bilateral_market(bal, members, retail, fit, t, prices["forecast"][t])
+        ltx, rs2, rb2 = run_local_market(rs, rb, t, retail)
         gtx = settle_with_grid(rs2, rb2, retail, fit, t)
         results.append((bal, retail, fit, btx, ltx, gtx))
     return by_id, results
@@ -60,11 +60,23 @@ def test_bilateral_trades_are_local_to_bus_or_circle():
 
 def test_trade_price_is_between_ask_and_bid():
     by_id, results = _run_all_steps()
+    _, prices = build_community(100, T, seed=42)
     for _, retail, fit, btx, ltx, _ in results:
         for x in btx + ltx:
-            ask = fit + by_id[x.seller_id].mu * (retail - fit)
-            bid = fit + by_id[x.buyer_id].phi * (retail - fit)
-            assert ask - TOL <= x.price <= bid + TOL
+            expected = prices["forecast"][x.step]
+            ask = fit + by_id[x.seller_id].mu * (expected - fit)
+            bid = fit + by_id[x.buyer_id].phi * (expected - fit)
+            assert min(ask, retail) - TOL <= x.price <= min(bid, retail) + TOL
+
+
+def test_trades_never_cost_more_than_the_grid():
+    members, _ = build_community(100, T, seed=42)
+    bal = [p.self_balance(9) for p in members]
+    # forecast 0.30 is far too high: the real grid price is only 0.10
+    btx, rs, rb = run_bilateral_market(bal, members, 0.10, 0.08, 9, 0.30)
+    ltx, _, _ = run_local_market(rs, rb, 9, 0.10)
+    assert btx and ltx
+    assert max(x.price for x in btx + ltx) <= 0.10
 
 def test_local_transactions_are_correctly_labelled():
     _, results = _run_all_steps()

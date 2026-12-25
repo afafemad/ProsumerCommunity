@@ -1,9 +1,8 @@
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 import numpy as np
-from data import pv_profile, load_profile, price_forecast, generate_community_data
 from prosumer import Battery, Prosumer, build_community
-
+from data import pv_profile, load_profile, price_forecast, generate_community_data, simulate_retail_prices
 
 def test_pv_zero_at_night_and_nonneg():
     pv = pv_profile(24, rng=np.random.default_rng(0))
@@ -19,7 +18,17 @@ def test_price_bounds():
     p = price_forecast(48)
     assert (p["feed_in"] < p["retail"]).all() and len(p["retail"]) == 48
 
+def test_price_forecast_is_average_of_past_week():
+    past = simulate_retail_prices(8, rng=np.random.default_rng(1))[:7]
+    p = price_forecast(24, seed=1)
+    assert np.allclose(p["forecast"], past.mean(axis=0))
 
+
+def test_price_forecast_is_close_but_not_perfect():
+    p = price_forecast(24)
+    error = np.abs(p["forecast"] - p["retail"]) / p["retail"]
+    assert 0 < error.mean() < 0.15
+    
 def test_community_shapes_reproducible():
     a = generate_community_data(100, 24, seed=1)
     b = generate_community_data(100, 24, seed=1)

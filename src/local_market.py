@@ -5,7 +5,7 @@ from dataclasses import replace
 
 
 
-def run_local_market(remaining_sellers, remaining_buyers, step):
+def run_local_market(remaining_sellers, remaining_buyers, step, retail_price=float("inf")):
     """
     Centralised local market managed by an aggregator.
 
@@ -37,7 +37,7 @@ def run_local_market(remaining_sellers, remaining_buyers, step):
             break
 
         # Midpoint transaction price
-        trade_price = (seller.price + buyer.price) / 2
+        trade_price = min((seller.price + buyer.price) / 2, retail_price)
 
         transactions.append(
             Transaction( buyer_id=buyer.prosumer_id, seller_id=seller.prosumer_id, qty_kWh=quantity, 
@@ -93,8 +93,8 @@ if __name__ == "__main__":
     t = 9
     balances = [p.self_balance(t) for p in members]
     r, f = prices["retail"][t], prices["feed_in"][t]
-    _, rem_s, rem_b = run_bilateral_market(balances, members, r, f, t)
-    tx, rem_s, rem_b = run_local_market(rem_s, rem_b, t)
+    _, rem_s, rem_b = run_bilateral_market(balances, members, r, f, t, prices["forecast"][t])
+    tx, rem_s, rem_b = run_local_market(rem_s, rem_b, t, r) # r is the real retail price
     grid = settle_with_grid(rem_s, rem_b, r, f, t)
 
     print(f"Hour {t}: {len(tx)} local trades, {sum(x.qty_kWh for x in tx):.2f} kWh")

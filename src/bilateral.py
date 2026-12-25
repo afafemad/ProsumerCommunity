@@ -56,7 +56,7 @@ def generate_offers(balances, members, retail_price, feed_in_price):
     return sellers, buyers
 
 
-def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transactions):
+def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transactions, max_price):
 
     # Cheapest sellers first
     sellers = sorted(sellers, key=lambda x: x.price)
@@ -83,7 +83,7 @@ def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transa
             break
 
         # Negotiated price: midpoint
-        trade_price = (seller.price + buyer.price) / 2
+        trade_price = min((seller.price + buyer.price) / 2, max_price) # a trade never costs more than the grid
 
         # Record transaction
         transactions.append(
@@ -101,9 +101,11 @@ def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transa
         if buyer_remaining[buyer.prosumer_id] < 1e-9:
             j += 1
 
-def run_bilateral_market(balances, members, retail_price, feed_in_price, step):
+def run_bilateral_market(balances, members, retail_price, feed_in_price, step, forecast_price=None):
+    if forecast_price is None:
+        forecast_price = retail_price # offers come from forecast, otherwise old code works.
 
-    sellers, buyers = generate_offers(balances, members, retail_price, feed_in_price)
+    sellers, buyers = generate_offers(balances, members, forecast_price, feed_in_price)
 
     transactions = []
 
@@ -130,7 +132,7 @@ def run_bilateral_market(balances, members, retail_price, feed_in_price, step):
             and buyer_remaining[b.prosumer_id] > 1e-9
         ]
 
-        match_group(bus_sellers, bus_buyers, seller_remaining, buyer_remaining, step, transactions)
+        match_group(bus_sellers, bus_buyers, seller_remaining, buyer_remaining, step, transactions, retail_price)
 
     # STAGE 2: Match within same circle
 
@@ -149,7 +151,7 @@ def run_bilateral_market(balances, members, retail_price, feed_in_price, step):
         ]
 
         match_group(circle_sellers, circle_buyers, seller_remaining, 
-                    buyer_remaining, step, transactions)
+                    buyer_remaining, step, transactions, retail_price)
 
     # Return remaining energy to Local market
 
@@ -172,7 +174,7 @@ if __name__ == "__main__":
     t = 9
     balances = [p.self_balance(t) for p in members]
     tx, rem_sellers, rem_buyers = run_bilateral_market(
-        balances, members, prices["retail"][t], prices["feed_in"][t], t)
+        balances, members, prices["retail"][t], prices["feed_in"][t], t, prices["forecast"][t])
 
     print(f"Hour {t}: {len(tx)} bilateral trades, {sum(x.qty_kWh for x in tx):.2f} kWh")
     print(f"Left for the local market: {sum(s.qty_kWh for s in rem_sellers):.1f} kWh surplus, "
