@@ -66,7 +66,11 @@ A prosumer becomes a seller if S_i > 0 and a buyer if B_i > 0:
 Since μ, φ ∈ [0,1], every price satisfies π_fit ≤ a_i, b_j ≤ π_for(t). A high μ gives a greedy seller, and a high φ gives a buyer who accepts a high price (comfort over cost).
 
 ## Matching rule (sorting instead of optimisation)
-Trade q = min(r_s, r_k), where r is the remaining quantity, at price p = min((a_s + b_k) / 2, π_ret(t)): the midpoint, but never above the real grid price.
+For a group of sellers 𝒮 and buyers ℬ:
+1. Sort sellers by increasing ask a and buyers by decreasing bid b.
+2. Take the first seller s and first buyer k. If b_k < a_s, stop: no later pair can agree either.
+3. Trade q = min(r_s, r_k), where r is the remaining quantity, at price p = min((a_s + b_k) / 2, π_ret(t)): the midpoint, but never above the real grid price.
+4. Reduce r_s and r_k by q and move to the next seller or buyer when one is exhausted. Repeat from step 2.
 
 Partial fills are allowed, and nobody does worse than with the grid, because π_fit ≤ p ≤ π_ret(t).
 
