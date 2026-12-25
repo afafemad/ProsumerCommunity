@@ -11,7 +11,6 @@ The work is split into four tasks:
 | C | Proof-of-stake blockchain | `src/blockchain.py`, `tests/test_task_c.py` |
 | D | Regulator, integration and reporting | `src/regulator.py`, `src/main.py`, `src/metrics.py`, `tests/test_task_d.py`, `results/` |
 
-## How to run
 
 ## Setup (once)
 
@@ -67,7 +66,7 @@ for t in range(24):
 My part takes the surplus and deficit that Task A produces and turns them into transactions. The goal was a trading process that is easy to explain and that guarantees every kWh is accounted for.
 
 **Offers (`bilateral.py`).** A prosumer with a surplus becomes a seller, and one with a deficit becomes a buyer. Prices must stay between the feed-in tariff and the retail price, because outside that range the grid is a better deal. Each prosumer has a personal parameter that places its price inside that range:
-- Seller ask = feed-in + mu × (foreast − feed-in)
+- Seller ask = feed-in + mu × (forecast − feed-in)
 - Buyer bid = feed-in + phi × (forecast − feed-in)
 
 A high `mu` is a greedy seller and a high `phi` is a buyer willing to pay more. The `Offer` and `Transaction` data classes are also defined in `bilateral.py`.

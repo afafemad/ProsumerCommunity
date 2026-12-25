@@ -15,7 +15,12 @@ L(i,t) = E_day,i · s(h) / Σ s(h) · η_t,  s(h) = 0.3 + 0.8 e^{−(h−8)²/4}
 - E_day,i ~ U(6, 14) kWh/day; η_t ~ N(1, 0.1); morning and evening residential peaks
 
 ## Price forecast
-Retail price π_ret(t) by time-of-use band: F1 (08–19) 0.30, F2 (07–08, 19–23) 0.26, F3 (23–07) 0.22 €/kWh.
+Average tariff τ(h) by time-of-use band: F1 (08–19) 0.30, F2 (07–08, 19–23) 0.26, F3 (23–07) 0.22 €/kWh.
+
+Real retail price on day d, hour h: π_ret(d,h) = τ(h) · δ_d · ε_{d,h}, with δ_d, ε_{d,h} ~ N(1, 0.05).
+
+Forecast: π_for(d,h) = average of π_ret at the same hour h over the previous 7 days.
+
 Feed-in tariff π_fit = 0.08 €/kWh. Any bilateral/local price must satisfy π_fit ≤ p ≤ π_ret(t).
 
 ## Battery (optional, ~30 % of PV owners)
@@ -55,19 +60,16 @@ Notation as in Task A: i = prosumer, t = hour, Δt = 1 h. S_i(t) and B_i(t) are 
 ## Offers
 A prosumer becomes a seller if S_i > 0 and a buyer if B_i > 0:
 
-- Seller: offers q_i = S_i at ask price a_i(t) = π_fit + μ_i · (π_ret(t) − π_fit)
-- Buyer: requests q_j = B_j at bid price b_j(t) = π_fit + φ_j · (π_ret(t) − π_fit)
+- Seller: offers q_i = S_i at ask price a_i(t) = π_fit + μ_i · (π_for(t) − π_fit)
+- Buyer: requests q_j = B_j at bid price b_j(t) = π_fit + φ_j · (π_for(t) − π_fit)
 
-Since μ, φ ∈ [0,1], every price satisfies π_fit ≤ a_i, b_j ≤ π_ret(t). A high μ gives a greedy seller, and a high φ gives a buyer who accepts a high price (comfort over cost).
+Since μ, φ ∈ [0,1], every price satisfies π_fit ≤ a_i, b_j ≤ π_for(t). A high μ gives a greedy seller, and a high φ gives a buyer who accepts a high price (comfort over cost).
 
 ## Matching rule (sorting instead of optimisation)
-For a group of sellers 𝒮 and buyers ℬ:
-1. Sort sellers by increasing ask a and buyers by decreasing bid b.
-2. Take the first seller s and first buyer k. If b_k < a_s, stop: no later pair can agree either.
-3. Trade q = min(r_s, r_k), where r is the remaining quantity, at the midpoint price p = (a_s + b_k) / 2, so a_s ≤ p ≤ b_k.
-4. Reduce r_s and r_k by q and move to the next seller or buyer when one is exhausted. Repeat from step 2.
+Trade q = min(r_s, r_k), where r is the remaining quantity, at price p = min((a_s + b_k) / 2, π_ret(t)): the midpoint, but never above the real grid price.
 
-Partial fills are allowed, and the rule never creates a trade with a loss for either side (the seller earns at least a_s, the buyer pays at most b_k).
+Partial fills are allowed, and nobody does worse than with the grid, because π_fit ≤ p ≤ π_ret(t).
+
 
 ## Bilateral trading in two stages
 - **Stage 1 (neighbourhood):** the rule above is applied separately to each bus, with 𝒮 and ℬ the prosumers on that bus.
@@ -101,8 +103,24 @@ Both are non-negative because π_fit ≤ p ≤ π_ret(t).
 from bilateral import run_bilateral_market
 from local_market import run_local_market, settle_with_grid
 
-b_tx, rem_s, rem_b = run_bilateral_market(balances, members, retail, feed_in, t)
-l_tx, rem_s, rem_b = run_local_market(rem_s, rem_b, t)
+b_tx, rem_s, rem_b = run_bilateral_market(balances, members, retail, feed_in, t, forecast)
+l_tx, rem_s, rem_b = run_local_market(rem_s, rem_b, t, retail)
 g_tx = settle_with_grid(rem_s, rem_b, retail, feed_in, t)
 # Transaction(buyer_id, seller_id, qty_kWh, price, step, market_type); grid id = -1
 ```
+# Task C: Mathematical models (proof-of-stake blockchain)
+
+- Block hash: H_i = SHA256(i, t, trades, H_{i−1}, validator)
+- Chance of choosing validator v with stake s_v: P(v) = s_v / Σ s
+- A block is accepted if the stake of the yes votes > 2/3 of the stake of all other validators
+- Accepted: s_v ← s_v + 1. Rejected: s_v ← 0.8 · s_v, and another validator is chosen
+
+# Task D: Mathematical models (regulator)
+
+Objective: maximize Q_bil, the energy traded directly in a day.
+
+- Bonus β = 0.05 €/kWh for both sides: a pair trades if b_k + β ≥ a_s − β (instead of b_k ≥ a_s)
+- Moving demand: prosumer i moves a share 0.30 · μ_i · min(1, β / 0.05) of its load outside 09:00–15:59 into those hours
+- Delivery: a seller fails with chance 0.10 / 2^n, where n is its number of past suspensions, and is then suspended for one hour
+- Grid fee that pays for the bonus: f = 2 · β · Q_bil / (Q_imp + Q_exp)
+- Community cost: C = Σ_t [Q_imp(t) · π_ret(t) − Q_exp(t) · π_fit]
