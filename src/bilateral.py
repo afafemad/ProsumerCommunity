@@ -56,7 +56,7 @@ def generate_offers(balances, members, retail_price, feed_in_price):
     return sellers, buyers
 
 
-def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transactions, max_price):
+def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transactions, max_price, bonus=0):
 
     # Cheapest sellers first
     sellers = sorted(sellers, key=lambda x: x.price)
@@ -73,7 +73,7 @@ def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transa
         buyer = buyers[j]
 
         # Stop if the buyer cannot afford the seller's price
-        if buyer.price < seller.price:
+        if buyer.price + bonus < seller.price - bonus:
             break
 
         # Calculate the tradable quantity
@@ -101,7 +101,7 @@ def match_group(sellers, buyers, seller_remaining, buyer_remaining, step, transa
         if buyer_remaining[buyer.prosumer_id] < 1e-9:
             j += 1
 
-def run_bilateral_market(balances, members, retail_price, feed_in_price, step, forecast_price=None):
+def run_bilateral_market(balances, members, retail_price, feed_in_price, step, forecast_price=None, bonus=0):
     if forecast_price is None:
         forecast_price = retail_price # offers come from forecast, otherwise old code works.
 
@@ -132,7 +132,7 @@ def run_bilateral_market(balances, members, retail_price, feed_in_price, step, f
             and buyer_remaining[b.prosumer_id] > 1e-9
         ]
 
-        match_group(bus_sellers, bus_buyers, seller_remaining, buyer_remaining, step, transactions, retail_price)
+        match_group(bus_sellers, bus_buyers, seller_remaining, buyer_remaining, step, transactions, retail_price, bonus)
 
     # STAGE 2: Match within same circle
 
@@ -151,7 +151,7 @@ def run_bilateral_market(balances, members, retail_price, feed_in_price, step, f
         ]
 
         match_group(circle_sellers, circle_buyers, seller_remaining, 
-                    buyer_remaining, step, transactions, retail_price)
+                    buyer_remaining, step, transactions, retail_price, bonus)
 
     # Return remaining energy to Local market
 
